@@ -1,0 +1,124 @@
+name: Notify Portal User
+
+on:
+  issue_comment:
+    types: [created]
+  issues:
+    types: [closed, reopened]
+
+jobs:
+  notify:
+    runs-on: ubuntu-latest
+    # Only run for issues created by the portal (has portal_user_email in body)
+    if: contains(github.event.issue.body, 'portal_user_email:')
+
+    steps:
+      - name: Extract user email from issue body
+        id: extract
+        run: |
+          # Extract email from HTML comment in issue body
+          # Format: <!-- portal_user_email: user@example.com -->
+          BODY="${{ github.event.issue.body }}"
+          EMAIL=$(echo "$BODY" | grep -oP '(?<=portal_user_email: )[^\s<]+' | head -1)
+          USER_NAME=$(echo "$BODY" | grep -oP '(?<=portal_user_name: )[^<]+' | head -1 | sed 's/[[:space:]]*-->.*//')
+
+          echo "email=$EMAIL" >> $GITHUB_OUTPUT
+          echo "user_name=$USER_NAME" >> $GITHUB_OUTPUT
+
+          # Debug output
+          echo "Extracted email: $EMAIL"
+          echo "Extracted user name: $USER_NAME"
+
+      - name: Determine notification type
+        id: notification
+        run: |
+          EVENT_NAME="${{ github.event_name }}"
+          ACTION="${{ github.event.action }}"
+
+          if [ "$EVENT_NAME" == "issue_comment" ]; then
+            echo "type=comment" >> $GITHUB_OUTPUT
+            echo "subject=New comment on your feedback: ${{ github.event.issue.title }}" >> $GITHUB_OUTPUT
+          elif [ "$ACTION" == "closed" ]; then
+            echo "type=closed" >> $GITHUB_OUTPUT
+            echo "subject=Your feedback has been resolved: ${{ github.event.issue.title }}" >> $GITHUB_OUTPUT
+          elif [ "$ACTION" == "reopened" ]; then
+            echo "type=reopened" >> $GITHUB_OUTPUT
+            echo "subject=Your feedback has been reopened: ${{ github.event.issue.title }}" >> $GITHUB_OUTPUT
+          fi
+
+      - name: Send email notification
+        if: steps.extract.outputs.email != ''
+        uses: dawidd6/action-send-mail@v3
+        with:
+          server_address: ${{ secrets.SES_SMTP_HOST }}
+          server_port: 587
+          secure: true
+          username: ${{ secrets.SES_SMTP_USERNAME }}
+          password: ${{ secrets.SES_SMTP_PASSWORD }}
+          subject: ${{ steps.notification.outputs.subject }}
+          to: ${{ steps.extract.outputs.email }}
+          from: Acacia Portal <${{ secrets.SES_FROM_EMAIL }}>
+          html_body: |
+            <!DOCTYPE html>
+            <html>
+            <head>
+              <style>
+                body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; line-height: 1.6; color: #333; }
+                .container { max-width: 600px; margin: 0 auto; padding: 20px; }
+                .header { background: #1a1a1a; color: white; padding: 20px; border-radius: 8px 8px 0 0; }
+                .content { background: #f9fafb; padding: 20px; border: 1px solid #e5e7eb; border-top: none; border-radius: 0 0 8px 8px; }
+                .ticket-info { background: white; padding: 15px; border-radius: 6px; margin: 15px 0; border: 1px solid #e5e7eb; }
+                .comment-box { background: white; padding: 15px; border-left: 4px solid #3b82f6; margin: 15px 0; }
+                .button { display: inline-block; background: #3b82f6; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; margin-top: 15px; }
+                .footer { text-align: center; color: #6b7280; font-size: 12px; margin-top: 20px; }
+              </style>
+            </head>
+            <body>
+              <div class="container">
+                <div class="header">
+                  <h2 style="margin: 0;">Acacia Employee Portal</h2>
+                </div>
+                <div class="content">
+                  <p>Hi ${{ steps.extract.outputs.user_name }},</p>
+
+                  ${{ steps.notification.outputs.type == 'comment' && format('
+                  <p>There is a new comment on your feedback ticket:</p>
+                  <div class="ticket-info">
+                    <strong>#{0}: {1}</strong>
+                  </div>
+                  <div class="comment-box">
+                    <p><strong>{2}</strong> commented:</p>
+                    <p>{3}</p>
+                  </div>
+                  ', github.event.issue.number, github.event.issue.title, github.event.comment.user.login, github.event.comment.body) || '' }}
+
+                  ${{ steps.notification.outputs.type == 'closed' && format('
+                  <p>Your feedback ticket has been resolved:</p>
+                  <div class="ticket-info">
+                    <strong>#{0}: {1}</strong>
+                    <p style="color: #059669; margin: 10px 0 0 0;"><strong>Status: Resolved</strong></p>
+                  </div>
+                  <p>If you have any follow-up questions or the issue persists, you can reopen this ticket from the portal.</p>
+                  ', github.event.issue.number, github.event.issue.title) || '' }}
+
+                  ${{ steps.notification.outputs.type == 'reopened' && format('
+                  <p>Your feedback ticket has been reopened:</p>
+                  <div class="ticket-info">
+                    <strong>#{0}: {1}</strong>
+                    <p style="color: #d97706; margin: 10px 0 0 0;"><strong>Status: Reopened</strong></p>
+                  </div>
+                  <p>We will continue to work on this and keep you updated.</p>
+                  ', github.event.issue.number, github.event.issue.title) || '' }}
+
+                  <a href="${{ secrets.PORTAL_URL }}/help/tickets/${{ github.event.issue.number }}" class="button">
+                    View in Portal
+                  </a>
+
+                  <div class="footer">
+                    <p>This is an automated message from the Acacia Employee Portal.</p>
+                    <p>Please do not reply directly to this email.</p>
+                  </div>
+                </div>
+              </div>
+            </body>
+            </html>

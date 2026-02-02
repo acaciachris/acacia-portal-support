@@ -1,0 +1,57 @@
+{
+  "title": "Knowledge Base",
+  "description": "Find answers and learn how to use the Acacia Employee Portal",
+  "sections": [
+    {
+      "title": "Getting Started",
+      "slug": "getting-started",
+      "icon": "rocket",
+      "articles": [
+        {
+          "title": "Welcome to the Portal",
+          "slug": "welcome",
+          "description": "An introduction to the Acacia Employee Portal"
+        },
+        {
+          "title": "Navigating the Dashboard",
+          "slug": "dashboard",
+          "description": "Learn your way around the portal interface"
+        }
+      ]
+    },
+    {
+      "title": "Weekly Reports",
+      "slug": "weekly-reports",
+      "icon": "file-text",
+      "articles": [
+        {
+          "title": "Submitting Your Weekly Report",
+          "slug": "submitting",
+          "description": "How to create and submit your weekly status report"
+        },
+        {
+          "title": "Report Deadlines & Reminders",
+          "slug": "deadlines",
+          "description": "Understanding report due dates and notification settings"
+        }
+      ]
+    },
+    {
+      "title": "Portfolio Companies",
+      "slug": "portfolio-companies",
+      "icon": "building",
+      "articles": [
+        {
+          "title": "Viewing Company Profiles",
+          "slug": "profiles",
+          "description": "How to access and navigate portfolio company information"
+        },
+        {
+          "title": "Accessing SharePoint Documents",
+          "slug": "sharepoint",
+          "description": "Working with files stored in SharePoint"
+        }
+      ]
+    }
+  ]
+}
